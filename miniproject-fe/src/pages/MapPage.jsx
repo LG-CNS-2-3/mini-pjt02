@@ -1,6 +1,6 @@
-import { useRef, useState, useEffect,useCallback } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import { useMap, getDistance } from "../hooks/UseMap";
-import styles from "./MapPage.module.css"
+import styles from "./MapPage.module.css";
 import { useNavigate } from "react-router-dom";
 import Button from "../components/common/Button/Button";
 import Modal from "../components/common/Modal/Modal";
@@ -11,40 +11,46 @@ import UserInfoModal from "../components/common/Modal/UserInfoModal";
 import { getAllRestAreas } from "../api/restAreaApi";
 import { getAllFacility } from "../api/facilityApi";
 import { requestAIRecommendation } from "../api/aiApi";
-import { getReviewsByRestArea, createReview, deleteReview, updateReview } from "../api/reviewApi"; 
-import { addFavorite, getFavoritesByUserId, deleteFavorite } from "../api/favoriteApi";
+import {
+  getReviewsByRestArea,
+  createReview,
+  deleteReview,
+  updateReview,
+} from "../api/reviewApi";
+import {
+  addFavorite,
+  getFavoritesByUserId,
+  deleteFavorite,
+} from "../api/favoriteApi";
 import FavoriteListModal from "../components/common/Modal/FavoriteListModal";
-import { toast } from 'react-toastify';
+import { toast } from "react-toastify";
 import axios from "axios";
 import React from "react";
-
 
 const keyLabel = {
   nursingRoom: "수유실",
   pharmacy: "약국",
-  restSpot: "쉼터"
+  restSpot: "쉼터",
 };
 
 const keyToField = {
   nursingRoom: "수유실",
   pharmacy: "약국",
-  restSpot: "쉼터"
+  restSpot: "쉼터",
 };
-
-
 
 const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   const cardRefs = useRef({});
   const highlightRestArea = (restAreaId) => {
-      const card = cardRefs.current[restAreaId]?.current;
-      if (!card) return;
+    const card = cardRefs.current[restAreaId]?.current;
+    if (!card) return;
 
-      card.scrollIntoView({ behavior: "smooth", block: "center" });
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
 
-      card.classList.add(styles.highlight);
-      setTimeout(() => {
-        card.classList.remove(styles.highlight);
-      }, 2000);    
+    card.classList.add(styles.highlight);
+    setTimeout(() => {
+      card.classList.remove(styles.highlight);
+    }, 2000);
   };
 
   const [mode, setMode] = useState("recent");
@@ -56,35 +62,30 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   const [endCoord, setEndCoord] = useState(null);
   const [startLabel, setStartLabel] = useState(null);
   const [endLabel, setEndLabel] = useState(null);
-  const [routeInfo,setRouteInfo] = useState(null);
+  const [routeInfo, setRouteInfo] = useState(null);
   const mapRef = useRef(null);
   const [selectedRestAreaId, setSelectedRestAreaId] = useState(null);
   const scrollRef = useRef();
 
-
-  
   const {
-  setMarker,
-  drawRoute,
-  setRestAreaMarkers,
-  map,
-  clearPolyline,
-  moveToRestArea,
-} = useMap(mapRef, {
-  onClickRestArea: highlightRestArea,
-  selectedRestAreaId,
-  setSelectedRestAreaId,
-  setRouteInfo,
-});
+    setMarker,
+    drawRoute,
+    setRestAreaMarkers,
+    map,
+    clearPolyline,
+    moveToRestArea,
+  } = useMap(mapRef, {
+    onClickRestArea: highlightRestArea,
+    selectedRestAreaId,
+    setSelectedRestAreaId,
+    setRouteInfo,
+  });
 
   const navigate = useNavigate();
 
-
-    // 즐겨찾기 관련 상태 추가
+  // 즐겨찾기 관련 상태
   const [favoriteList, setFavoriteList] = useState([]);
   const [isFavorite, setIsFavorite] = useState(false);
-
-  // 즐겨찾기 모달 관련 상태 추가
   const [isFavoriteListModalOpen, setIsFavoriteListModalOpen] = useState(false);
 
   // 필터 상태
@@ -101,8 +102,6 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   const handleOpenUserModal = () => setIsUserModalOpen(true);
   const handleCloseUserModal = () => setIsUserModalOpen(false);
 
-
-
   // AI
   const [aiPrompt, setAIPrompt] = useState("");
   const [aiResult, setAIResult] = useState("");
@@ -111,17 +110,15 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   const aiButtonRef = useRef(null);
   const [popupPosition, setPopupPosition] = useState({ top: 0, left: 0 });
   const [aiResponse, setAIResponse] = useState("");
-  
-    // 리뷰 관련
+
+  // 리뷰 관련
   const [reviews, setReviews] = useState([]);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [isReviewListModalOpen, setIsReviewListModalOpen] = useState(false);
   const [editingReview, setEditingReview] = useState(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
-  const [reviewToDeleteId, setReviewToDeleteId] = useState(null);
-
-
-
+  // ⬇️ review 객체를 직접 보관 (id X)
+  const [reviewToDelete, setReviewToDelete] = useState(null);
 
   // -------------------- API 호출 --------------------
   // 모든 휴게소 불러오기
@@ -131,7 +128,9 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
         const restRes = await getAllRestAreas();
         setAllRestAreas(restRes);
         setDisplayList(restRes.slice(0, 203));
-        const foodRes = await axios.get("http://lgcns-miniproject.kro.kr:8088/api/v1/mini/food/lists");
+        const foodRes = await axios.get(
+          "http://lgcns-miniproject.kro.kr:8088/api/v1/mini/food/lists"
+        );
         setFoods(foodRes.data);
       } catch (err) {
         console.error("데이터 로딩 실패", err);
@@ -140,33 +139,38 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
     fetchAll();
   }, []);
 
-// 즐겨찾기리스트
-  const fetchFavoriteList = useCallback(async (userId) => {
-  if (!userId) {
-    setFavoriteList([]);
-    return;
-  }
+  // 즐겨찾기리스트
+  const fetchFavoriteList = useCallback(
+    async (userId) => {
+      if (!userId) {
+        setFavoriteList([]);
+        return;
+      }
 
-  try {
-    const favorites = await getFavoritesByUserId(userId);
-    const mergedFavorites = favorites.map(fav => {
-      const matchedRestArea = allRestAreas.find(area => area.restAreaId === fav.restAreaId); 
-      return {
-        ...fav,
-        userId, // 👈 강제로 포함시킴
-        restAreaName: matchedRestArea ? matchedRestArea.name : '정보 없음',
-        routeName: matchedRestArea ? matchedRestArea.routeName : '정보 없음',
-      };
-    });
-    
-    setFavoriteList(mergedFavorites);
-  } catch (error) {
-    console.error("즐겨찾기 목록 조회 실패", error);
-    setFavoriteList([]);
-  }
-}, [allRestAreas]);
- 
-  
+      try {
+        const favorites = await getFavoritesByUserId(userId);
+        const mergedFavorites = favorites.map((fav) => {
+          const matchedRestArea = allRestAreas.find(
+            (area) => area.restAreaId === fav.restAreaId
+          );
+          return {
+            ...fav,
+            userId,
+            restAreaName: matchedRestArea ? matchedRestArea.name : "정보 없음",
+            routeName: matchedRestArea
+              ? matchedRestArea.routeName
+              : "정보 없음",
+          };
+        });
+
+        setFavoriteList(mergedFavorites);
+      } catch (error) {
+        console.error("즐겨찾기 목록 조회 실패", error);
+        setFavoriteList([]);
+      }
+    },
+    [allRestAreas]
+  );
 
   // 시설 정보 불러오기
   useEffect(() => {
@@ -178,7 +182,7 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
         allRestAreas.map(async (area) => {
           try {
             const res = await getAllFacility(area.restAreaId);
-            map[area.restAreaId] = res.map(f => f.name);
+            map[area.restAreaId] = res.map((f) => f.name);
           } catch {
             map[area.restAreaId] = [];
           }
@@ -191,67 +195,75 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   }, [allRestAreas]);
 
   useEffect(() => {
-  if (selectedRestArea && isLoggedIn) {
-    const userId = localStorage.getItem("userId");
-    const isFav = favoriteList.some(fav => fav.restAreaId === selectedRestArea.restAreaId);
-    setIsFavorite(isFav);
-  }
-}, [selectedRestArea, favoriteList, isLoggedIn]);
+    if (selectedRestArea && isLoggedIn) {
+      const userId = localStorage.getItem("userId");
+      const isFav = favoriteList.some(
+        (fav) => fav.restAreaId === selectedRestArea.restAreaId
+      );
+      setIsFavorite(isFav);
+    }
+  }, [selectedRestArea, favoriteList, isLoggedIn]);
 
   // 필터 로직
   useEffect(() => {
-  if (isLoadingFacilities) return;
+    if (isLoadingFacilities) return;
 
-  const baseList = mode === "route" ? routeRestAreas : allRestAreas;
-  let filteredList = [...baseList];
+    const baseList = mode === "route" ? routeRestAreas : allRestAreas;
+    let filteredList = [...baseList];
 
-  if (filterKeys.length > 0) {
-    filteredList = filteredList.filter((area) => {
-      const fs = facilitiesData[area.restAreaId] || [];
-      return filterKeys.every((key) => fs.includes(keyToField[key]));
-    });
-  }
-
-  if (activeFoodSearch.trim()) {
-    const foodMatches = foods.filter(food =>
-      food.foodName?.toLowerCase().includes(activeFoodSearch.toLowerCase())
-    );
-    const restIdsWithFood = new Set(foodMatches.map(f => f.restAreaId));
-    filteredList = filteredList.filter(area => restIdsWithFood.has(area.restAreaId));
-  }
-
-  const hasFilters = filterKeys.length > 0 || activeFoodSearch.trim().length > 0;
-
-  if (hasFilters) {
-    setDisplayList(filteredList);
-    if (mode !== "route" && mode !== "filter") setMode("filter");
-  } else {
-    if (mode === "route") {
-      setDisplayList(routeRestAreas);
-    } else {
-      if (mode !== "recent") setMode("recent");
-      setDisplayList(allRestAreas.slice(0, 203));
+    if (filterKeys.length > 0) {
+      filteredList = filteredList.filter((area) => {
+        const fs = facilitiesData[area.restAreaId] || [];
+        return filterKeys.every((key) => fs.includes(keyToField[key]));
+      });
     }
-  }
 
-}, [activeFoodSearch, filterKeys, mode, facilitiesData, foods, routeRestAreas, allRestAreas, isLoadingFacilities]);
+    if (activeFoodSearch.trim()) {
+      const foodMatches = foods.filter((food) =>
+        food.foodName?.toLowerCase().includes(activeFoodSearch.toLowerCase())
+      );
+      const restIdsWithFood = new Set(foodMatches.map((f) => f.restAreaId));
+      filteredList = filteredList.filter((area) =>
+        restIdsWithFood.has(area.restAreaId)
+      );
+    }
 
-   
-    
+    const hasFilters =
+      filterKeys.length > 0 || activeFoodSearch.trim().length > 0;
 
-    useEffect(() => {
-  if (!isLoggedIn || displayList.length === 0 || !map) return;
+    if (hasFilters) {
+      setDisplayList(filteredList);
+      if (mode !== "route" && mode !== "filter") setMode("filter");
+    } else {
+      if (mode === "route") {
+        setDisplayList(routeRestAreas);
+      } else {
+        if (mode !== "recent") setMode("recent");
+        setDisplayList(allRestAreas.slice(0, 203));
+      }
+    }
+  }, [
+    activeFoodSearch,
+    filterKeys,
+    mode,
+    facilitiesData,
+    foods,
+    routeRestAreas,
+    allRestAreas,
+    isLoadingFacilities,
+  ]);
 
-  // 경로 기반이면
-  if (mode === "route") {
+  useEffect(() => {
+    if (!isLoggedIn || displayList.length === 0 || !map) return;
     setRestAreaMarkers(displayList, highlightRestArea);
-  } else {
-    // 모든 휴게소
-    setRestAreaMarkers(displayList, highlightRestArea);
-  }
-}, [displayList, isLoggedIn, map, mode, selectedRestAreaId]);
-
-
+  }, [
+    displayList,
+    isLoggedIn,
+    map,
+    mode,
+    selectedRestAreaId,
+    setRestAreaMarkers,
+  ]);
 
   const handleKey = (key) => {
     setFilterKeys((prev) =>
@@ -279,7 +291,9 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
     if (!searchTerm.trim()) return;
     try {
       const res = await fetch(
-        `http://lgcns-miniproject.kro.kr:8088/api/v1/mini/tmap/poi?searchKeyword=${encodeURIComponent(searchTerm)}`
+        `http://lgcns-miniproject.kro.kr:8088/api/v1/mini/tmap/poi?searchKeyword=${encodeURIComponent(
+          searchTerm
+        )}`
       );
       if (!res.ok) {
         throw new Error("POI 검색 실패");
@@ -293,7 +307,10 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   };
 
   const handlePOIClick = (poi) => {
-    const coord = { latitude: Number(poi.noorLat), longitude: Number(poi.noorLon) };
+    const coord = {
+      latitude: Number(poi.noorLat),
+      longitude: Number(poi.noorLon),
+    };
     if (!startCoord) {
       setStartCoord(coord);
       setStartLabel(poi.name);
@@ -328,8 +345,14 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
     return allRestAreas.filter((area) => {
       const key = `${area.name}-${area.direction}`;
       if (seen.has(key)) return false;
-      const isNear = polylineCoords.some((point) =>
-        getDistance(point.latitude, point.longitude, Number(area.yvalue), Number(area.xvalue)) < radius
+      const isNear = polylineCoords.some(
+        (point) =>
+          getDistance(
+            point.latitude,
+            point.longitude,
+            Number(area.yvalue),
+            Number(area.xvalue)
+          ) < radius
       );
       if (isNear) {
         seen.add(key);
@@ -339,16 +362,16 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
     });
   };
 
-    const resetStart = () => {
+  const resetStart = () => {
     setStartCoord(null);
     setStartLabel(null);
     setMarker("start", null);
-    clearPolyline(); // 경로 제거
-    setMode("recent"); // 최근 모드로 복귀
-    setDisplayList(allRestAreas.slice(0, 203)); // 전체 리스트 복귀
+    clearPolyline();
+    setMode("recent");
+    setDisplayList(allRestAreas.slice(0, 203));
     setRouteInfo(null);
   };
-    const resetEnd = () => {
+  const resetEnd = () => {
     setEndCoord(null);
     setEndLabel(null);
     setMarker("end", null);
@@ -365,36 +388,32 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
     navigate("/login");
   };
 
-  // 휴게소의 음식메뉴 10개 추출
-
+  // 휴게소의 음식메뉴 10개 추출 (미사용이지만 남김)
   const getRandomFoods = (restAreaId, allFoods) => {
-
-    const foodsForRestArea = allFoods.filter((food) => food.restAreaId === restAreaId);
-
-    // 필터링된 음식 목록을 랜덤으로 섞음
+    const foodsForRestArea = allFoods.filter(
+      (food) => food.restAreaId === restAreaId
+    );
     for (let i = foodsForRestArea.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [foodsForRestArea[i], foodsForRestArea[j]] = [foodsForRestArea[j], foodsForRestArea[i]];
+      [foodsForRestArea[i], foodsForRestArea[j]] = [
+        foodsForRestArea[j],
+        foodsForRestArea[i],
+      ];
     }
-
-    return foodsForRestArea.slice(0, 6).map(food => food.foodName);
+    return foodsForRestArea.slice(0, 6).map((food) => food.foodName);
   };
-
 
   // AI
   const handleAISubmit = async () => {
     if (!aiPrompt.trim()) return alert("프롬프트를 입력하세요.");
-
     const codes = displayList.map((area) => area.code);
     const response = await requestAIRecommendation(codes, aiPrompt);
-
     if (response) {
       setAIResponse(response);
     } else {
       setAIResponse({ error: "추천 결과를 불러오지 못했어요." });
     }
   };
-
 
   const handleAIClick = () => {
     if (aiButtonRef.current) {
@@ -404,111 +423,99 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
     setShowAIPopup(!showAIPopup);
   };
 
-  
-useEffect(() => {
-  if (!aiResponse || !aiResponse.restArea || !displayList.length) return;
+  useEffect(() => {
+    if (!aiResponse || !aiResponse.restArea || !displayList.length) return;
 
-  const matched = displayList.find(
-    (area) => area.name === aiResponse.restArea
-  );
+    const matched = displayList.find(
+      (area) => area.name === aiResponse.restArea
+    );
 
-  if (matched) {
-    highlightRestArea(matched.restAreaId);
-  } else {
-    console.warn("AI 응답 휴게소를 displayList에서 찾을 수 없음:", aiResponse.restArea);
-  }
-}, [aiResponse, displayList]);
+    if (matched) {
+      highlightRestArea(matched.restAreaId);
+    } else {
+      console.warn(
+        "AI 응답 휴게소를 displayList에서 찾을 수 없음:",
+        aiResponse.restArea
+      );
+    }
+  }, [aiResponse, displayList]);
 
-// -------------------- 리뷰 기능 --------------------
+  // -------------------- 리뷰 기능 --------------------
   const handleOpenReviewModal = () => setIsReviewModalOpen(true);
 
-  // 전체 리뷰 갖고옴
+  // 현재 로그인 사용자 id 헬퍼
+  const getCurrentUserId = () => localStorage.getItem("userId");
+
+  // ✅ 휴게소 변경 시 리뷰/편집 상태 초기화 (A→B 섞임 방지)
+  useEffect(() => {
+    setReviews([]);
+    setEditingReview(null);
+  }, [selectedRestArea?.restAreaId]);
+
+  // 전체 리뷰 가져오기
   const handleOpenReviewListModal = async () => {
-  if (!selectedRestArea) return;
-
-  try {
-    const fetchedReviews = await getReviewsByRestArea(selectedRestArea.restAreaId);
-    setReviews(fetchedReviews);
-    setIsReviewListModalOpen(true);
-  } catch (error) {
-    console.error("리뷰 부르기실패", error);
-  }
-};
-
-
-
-  //리뷰 작성 함수
-  const handleReviewSubmit = async (newReview) => {
-    const userId = localStorage.getItem("userId");
-    // console.log(">>>>>>>> selectedRestArea:", selectedRestArea.restAreaId);
-    // console.log(">>>>>>>> userId:", userId);
-
-    if (!userId) {
-    toast("로그인이 필요합니다.");
-    return;
-    }
-    if (!selectedRestArea) { 
-    toast("리뷰를 작성할 휴게소가 선택되지 않았습니다.");
-    console.error(">>>>>> 리뷰를 작성할 휴게소 정보가 없습니다.");
-    return;
-  }
+    if (!selectedRestArea) return;
     try {
-      const reviewData = {
+      const fetchedReviews = await getReviewsByRestArea(
+        selectedRestArea.restAreaId
+      );
+      setReviews(fetchedReviews);
+      setIsReviewListModalOpen(true);
+    } catch (error) {
+      console.error("리뷰 불러오기 실패", error);
+      toast("리뷰를 불러오지 못했어요.");
+    }
+  };
+
+  // 리뷰 작성
+  const handleReviewSubmit = async (newReview) => {
+    const userId = getCurrentUserId();
+    if (!userId) {
+      toast("로그인이 필요합니다.");
+      return;
+    }
+    if (!selectedRestArea) {
+      toast("리뷰를 작성할 휴게소가 선택되지 않았습니다.");
+      return;
+    }
+    try {
+      await createReview({
         userId,
-        restAreaId: selectedRestArea.restAreaId, 
+        restAreaId: selectedRestArea.restAreaId,
         rating: newReview.rating,
         comment: newReview.content,
-      };
-      await createReview(reviewData);
-      //console.log(">>>>>> 리뷰가 성공적으로 등록되었습니다!");
-      const updatedReviews = await getReviewsByRestArea(selectedRestArea.restAreaId);
-      setReviews(updatedReviews);
+      });
+      const updated = await getReviewsByRestArea(selectedRestArea.restAreaId);
+      setReviews(updated);
+      toast("리뷰가 등록되었습니다.");
     } catch (error) {
-      //console.log(">>>>>> 리뷰 등록에 실패했습니다.");
+      toast("리뷰 등록에 실패했습니다.");
     }
   };
 
-  //리뷰 삭제
-
-
-  const handleConfirmDelete = (reviewId) => {
-    setIsConfirmModalOpen(true);
-    setReviewToDeleteId(reviewId);
-  };
-
-  const executeDelete = async () => {
-    try {
-        await deleteReview(reviewToDeleteId);
-        setReviews((prevReviews) =>
-            prevReviews.filter((review) => review.reviewId !== reviewToDeleteId)
-        );
-        //console.log(">>>>>> 리뷰가 삭제되었습니다.");
-    } catch (error) {
-        //console.log(">>>>>> 리뷰 삭제에 실패했습니다.");
-    } finally {
-        // 작업 완료 후 모달 닫기 및 상태 초기화
-        setIsConfirmModalOpen(false);
-        setReviewToDeleteId(null);
-    }
-  };
-
-  //리뷰 수정 시작함수
+  // 리뷰 수정 시작 (실행 전 소유자 검증)
   const handleReviewEditStart = (reviewToEdit) => {
+    const uid = getCurrentUserId();
+    if (!uid) {
+      toast("로그인이 필요합니다.");
+      return;
+    }
+    if (String(reviewToEdit.userId) !== String(uid)) {
+      toast("본인이 작성한 리뷰만 수정할 수 있어요.");
+      return;
+    }
     setEditingReview(reviewToEdit);
     setIsReviewModalOpen(true);
-    setIsReviewListModalOpen(false); 
+    setIsReviewListModalOpen(false);
   };
 
-  //리뷰 수정 완료 함수
+  // 리뷰 수정 완료
   const handleReviewUpdate = async (updatedData) => {
-    const userId = localStorage.getItem("userId");
-    // 불러온 userId
-
+    const userId = getCurrentUserId();
     if (!selectedRestArea || !selectedRestArea.restAreaId || !userId) {
-    console.error("필수 정보가 누락되어 리뷰 수정에 실패했습니다.");
-    toast("리뷰 수정에 필요한 정보가 부족합니다. 다시 시도해 주세요.");
-    return;
-  }
+      toast("리뷰 수정에 필요한 정보가 부족합니다.");
+      return;
+    }
     try {
       await updateReview(editingReview.reviewId, {
         userId,
@@ -516,33 +523,67 @@ useEffect(() => {
         rating: updatedData.rating,
         comment: updatedData.content,
       });
-
-      //console.log("리뷰가 성공적으로 수정되었습니다!");
-      const updatedReviews = await getReviewsByRestArea(selectedRestArea.restAreaId);
-      setReviews(updatedReviews);
-      setEditingReview(null); // 수정 상태 초기화
+      const updated = await getReviewsByRestArea(selectedRestArea.restAreaId);
+      setReviews(updated);
+      setEditingReview(null);
+      toast("리뷰가 수정되었습니다.");
     } catch (error) {
-      console.error("리뷰 수정에 실패했습니다:", error);
+      console.error("리뷰 수정 실패:", error);
       toast("리뷰 수정에 실패했습니다.");
     }
   };
 
-  // -------------------- 즐겨찾기 --------------------
+  // 리뷰 삭제 확인 (ReviewListModal이 review 객체를 넘김)
+  const handleConfirmDelete = (review) => {
+    const uid = getCurrentUserId();
+    if (!uid) {
+      toast("로그인이 필요합니다.");
+      return;
+    }
+    if (String(review.userId) !== String(uid)) {
+      toast("본인이 작성한 리뷰만 삭제할 수 있어요.");
+      return;
+    }
+    setIsConfirmModalOpen(true);
+    setReviewToDelete(review);
+  };
 
-  // '즐겨찾기 목록 보기' 버튼 클릭 시
+  // 실제 삭제 (2차 소유자 검증 포함)
+  const executeDelete = async () => {
+    try {
+      const uid = getCurrentUserId();
+      if (!reviewToDelete || String(reviewToDelete.userId) !== String(uid)) {
+        setIsConfirmModalOpen(false);
+        setReviewToDelete(null);
+        toast("삭제 권한이 없습니다.");
+        return;
+      }
+      await deleteReview(reviewToDelete.reviewId);
+      setReviews((prev) =>
+        prev.filter((r) => r.reviewId !== reviewToDelete.reviewId)
+      );
+      toast("리뷰가 삭제되었습니다.");
+    } catch (error) {
+      toast("리뷰 삭제에 실패했습니다.");
+    } finally {
+      setIsConfirmModalOpen(false);
+      setReviewToDelete(null);
+    }
+  };
+
+  // -------------------- 즐겨찾기 --------------------
   const handleOpenFavoriteListModal = () => {
     if (allRestAreas.length === 0) {
       toast("데이터를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.");
       return;
     }
-    
-  const userId = localStorage.getItem("userId");
+
+    const userId = localStorage.getItem("userId");
     if (userId) {
       fetchFavoriteList(userId);
     } else {
-      //console.log("로그인이 필요합니다.");
       return;
-    } 
+    }
     setIsFavoriteListModalOpen(true);
   };
 
@@ -550,16 +591,14 @@ useEffect(() => {
     setIsFavoriteListModalOpen(false);
   };
 
-
-  // 즐겨찾기 추가 함수 
   const handleAddFavorite = async () => {
     const userId = localStorage.getItem("userId");
     if (!userId || !selectedRestArea) {
-      //console.log("로그인이 필요하거나 휴게소가 선택되지 않았습니다.");
       return;
-    }try {
-      const description = `${selectedRestArea.name} 즐겨찾기`; // 예시 설명
-     await addFavorite(userId, selectedRestArea.restAreaId, description);
+    }
+    try {
+      const description = `${selectedRestArea.name} 즐겨찾기`;
+      await addFavorite(userId, selectedRestArea.restAreaId, description);
       const updatedFavorites = await getFavoritesByUserId(userId);
       setFavoriteList(updatedFavorites);
 
@@ -568,134 +607,142 @@ useEffect(() => {
       );
       setIsFavorite(isNowFavorite);
       toast("즐겨찾기에 추가되었습니다.");
-      
+
       const updatedUserId = localStorage.getItem("userId");
       fetchFavoriteList(updatedUserId);
-
-    } catch (error) {
-      //console.log(">>>>>>즐겨찾기 추가에 실패했습니다.");
-    }
+    } catch (error) {}
   };
 
-  // 즐겨찾기 삭제 함수
   const handleDeleteFavorite = async () => {
-  const userId = localStorage.getItem("userId");
-  if (!userId || !selectedRestArea) {
-    toast("로그인이 필요하거나 휴게소가 선택되지 않았습니다.");
-    return;
-  }
-
-  try {
-    // 즐겨찾기 목록에서 해당 휴게소 ID로만 찾기
-    const currentFavorite = favoriteList.find(
-      (fav) => fav.restAreaId === selectedRestArea.restAreaId
-    );
-
-    if (!currentFavorite) {
-      toast("즐겨찾기 정보를 찾을 수 없습니다.");
+    const userId = localStorage.getItem("userId");
+    if (!userId || !selectedRestArea) {
+      toast("로그인이 필요하거나 휴게소가 선택되지 않았습니다.");
       return;
     }
 
-    await deleteFavorite(currentFavorite.favoriteId);
-    toast("즐겨찾기에서 삭제되었습니다.");
+    try {
+      const currentFavorite = favoriteList.find(
+        (fav) => fav.restAreaId === selectedRestArea.restAreaId
+      );
 
-    // 서버에서 최신 데이터 다시 받아오기
-    const updatedFavorites = await getFavoritesByUserId(userId);
-    setFavoriteList(updatedFavorites);
+      if (!currentFavorite) {
+        toast("즐겨찾기 정보를 찾을 수 없습니다.");
+        return;
+      }
 
-    const stillFavorite = updatedFavorites.some(
-      (fav) => fav.restAreaId === selectedRestArea.restAreaId
-    );
-    setIsFavorite(stillFavorite);
-  } catch (error) {
-    console.error("즐겨찾기 삭제 실패:", error);
-    toast("즐겨찾기 삭제에 실패했습니다.");
-  }
-};
+      await deleteFavorite(currentFavorite.favoriteId);
+      toast("즐겨찾기에서 삭제되었습니다.");
 
+      const updatedFavorites = await getFavoritesByUserId(userId);
+      setFavoriteList(updatedFavorites);
 
+      const stillFavorite = updatedFavorites.some(
+        (fav) => fav.restAreaId === selectedRestArea.restAreaId
+      );
+      setIsFavorite(stillFavorite);
+    } catch (error) {
+      console.error("즐겨찾기 삭제 실패:", error);
+      toast("즐겨찾기 삭제에 실패했습니다.");
+    }
+  };
 
   const handleSelectFavorite = (restAreaId) => {
-    // 전체 휴게소 목록에서 선택한 휴게소의 전체 정보 찾기
-    const areaToShow = allRestAreas.find(area => area.restAreaId === restAreaId);
-    
+    const areaToShow = allRestAreas.find(
+      (area) => area.restAreaId === restAreaId
+    );
+
     if (areaToShow) {
-      // 즐겨찾기 모달을 닫고
       setIsFavoriteListModalOpen(false);
-      // 상세 정보 모달을 연다
       setSelectedRestArea(areaToShow);
     } else {
       toast.error("휴게소 정보를 찾을 수 없습니다.");
     }
   };
 
-    useEffect(() => {
+  useEffect(() => {
     if (searchResults.length === 0) return;
     const el = scrollRef.current;
-    console.log("scrollRef", el);
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         if (el) {
           el.scrollTop = 0;
-          console.log("스크롤 맨 위로 이동!");
         }
       });
     });
   }, [searchResults]);
 
-
-
-  
   // -------------------- 렌더링 --------------------
-return (
-  <div style={{ display: "flex", height: "100vh" }}>
-    
-    {/* 왼쪽 사이드바 */}
-    <div className={styles.sidebar}>
-      {/* 상단: 로고, 로그인, 검색 */}
-      <div className={styles.searchContainer}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <h2 className={styles.logoTitle}>요기조기</h2>
-            <img src="Yogi.png" alt="로고" style={{ width: '55px', height: '55px' , marginTop: '-30px'}} />
-          </div>
-          {isLoggedIn ? (
-            <div style={{ display: "flex", gap: "0.5rem" }}>
-              <Button onClick={handleOpenUserModal}>내정보</Button>
-              <Button onClick={() => {
-                localStorage.clear();
-                window.location.reload();
-              }}>
-                로그아웃
-              </Button>
+  return (
+    <div style={{ display: "flex", height: "100vh" }}>
+      {/* 왼쪽 사이드바 */}
+      <div className={styles.sidebar}>
+        {/* 상단: 로고, 로그인, 검색 */}
+        <div className={styles.searchContainer}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center" }}>
+              <h2 className={styles.logoTitle}>요기조기</h2>
+              <img
+                src="Yogi.png"
+                alt="로고"
+                style={{ width: "55px", height: "55px", marginTop: "-30px" }}
+              />
             </div>
-          ) : (
-            <Button onClick={handleLogout}>로그인</Button>
-          )}
-        </div>
+            {isLoggedIn ? (
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <Button onClick={handleOpenUserModal}>내정보</Button>
+                <Button
+                  onClick={() => {
+                    localStorage.clear();
+                    window.location.reload();
+                  }}
+                >
+                  로그아웃
+                </Button>
+              </div>
+            ) : (
+              <Button onClick={handleLogout}>로그인</Button>
+            )}
+          </div>
 
-        {/* 내정보 모달 */}
-        {isUserModalOpen && (
-          <UserInfoModal 
-            
-            onClose={handleCloseUserModal}
-            isLoggedIn={isLoggedIn}
-            onOpenFavorites={handleOpenFavoriteListModal} 
-          />
-        )}
+          {/* 내정보 모달 */}
+          {isUserModalOpen && (
+            <UserInfoModal
+              onClose={handleCloseUserModal}
+              isLoggedIn={isLoggedIn}
+              onOpenFavorites={handleOpenFavoriteListModal}
+            />
+          )}
 
           {/* 출발/도착지 상태 표시 */}
           <div style={{ marginTop: "10px" }}>
             {startLabel && (
               <p>
                 출발지: {startLabel}
-                <span style={{ color: "gray", cursor: "pointer" }} onClick={resetStart}> x </span>
+                <span
+                  style={{ color: "gray", cursor: "pointer" }}
+                  onClick={resetStart}
+                >
+                  {" "}
+                  x{" "}
+                </span>
               </p>
             )}
             {endLabel && (
               <p>
                 도착지: {endLabel}
-                <span style={{ color: "gray", cursor: "pointer" }} onClick={resetEnd}> x </span>
+                <span
+                  style={{ color: "gray", cursor: "pointer" }}
+                  onClick={resetEnd}
+                >
+                  {" "}
+                  x{" "}
+                </span>
               </p>
             )}
           </div>
@@ -734,13 +781,15 @@ return (
             {searchResults.map((poi, index) => (
               <li key={poi.pkey || `${poi.name}-${index}`}>
                 {poi.name} - {poi.upperAddrName} {poi.middleAddrName}
-                <Button onClick={() => handlePOIClick(poi)} style={{ marginLeft: "5px" }}>
+                <Button
+                  onClick={() => handlePOIClick(poi)}
+                  style={{ marginLeft: "5px" }}
+                >
                   선택
                 </Button>
               </li>
             ))}
           </ul>
-
 
           {/* 휴게소 리스트 */}
           <h3 style={{ marginTop: "30px", padding: "20px" }}>
@@ -773,186 +822,212 @@ return (
                 AI
               </div>
 
-          {/* 말풍선 */}
-          {showAIPopup && (
-          <div
-            style={{
-              position: "fixed",
-              top: `${popupPosition.top}px`,
-              left: `${popupPosition.left}px`,
-              width: "300px",
-              background: "#f8f9ff",
-              borderRadius: "12px",
-              boxShadow: "0 4px 12px rgba(0, 0, 0, 0.1)",
-              padding: "16px",
-              zIndex: 2000,
-              display: "flex",
-              flexDirection: "column",
-              gap: "10px",
-              fontFamily: "'Noto Sans KR', sans-serif",
-            }}
-          >
-            {/* 👇 헤더 + 닫기 버튼 (추가된 부분) */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ fontWeight: "bold", fontSize: "16px", color: "#124fff" }}>
-                AI에게 물어보기
-              </div>
-              <button
-                onClick={() => setShowAIPopup(false)}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  fontSize: "16px",
-                  fontWeight: "bold",
-                  cursor: "pointer",
-                  color: "#888",
-                }}
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-            <input
-              type="text"
-              placeholder="예: 맛있는 휴게소 음식 추천해줘"
-              value={aiPrompt}
-              onChange={(e) => setAIPrompt(e.target.value)}
-              style={{
-                padding: "10px",
-                borderRadius: "8px",
-                border: "1px solid #ccc",
-                fontSize: "14px",
-              }}
-            />
-            <button
-              onClick={handleAISubmit}
-              style={{
-                backgroundColor: "#124fff",
-                color: "white",
-                border: "none",
-                padding: "10px",
-                borderRadius: "8px",
-                cursor: "pointer",
-                fontWeight: "bold",
-                fontSize: "14px",
-              }}
-            >
-              추천받기
-            </button>
-            {/* ai 응답 말풍선 */}
-            {aiResponse && (
-              <div
-                style={{
-                  marginTop: "10px",
-                  padding: "10px",
-                  border: "1px solid #ccc",
-                  borderRadius: "8px",
-                  backgroundColor: "#fff",
-                  fontSize: "14px",
-                }}
-              >
-                <div style={{ fontWeight: "bold", marginBottom: "6px" }}>
-                  {aiResponse.restArea} 휴게소 추천 결과:
-                </div>
-
-                {Array.isArray(aiResponse.recommends) ? (
-                  aiResponse.recommends.map((rec, index) => (
-                    <div key={index} style={{ marginBottom: "8px" }}>
-                      <div>음식: <strong>{rec.food}</strong></div>
-                      <div>매장명: {rec.name}</div>
-                      <div>추천 이유: {rec.reason}</div>
+              {/* 말풍선 */}
+              {showAIPopup && (
+                <div
+                  style={{
+                    position: "fixed",
+                    top: `${popupPosition.top}px`,
+                    left: `${popupPosition.left}px`,
+                    width: "300px",
+                    background: "#f8f9ff",
+                    borderRadius: "12px",
+                    boxShadow: "0 4px 12px rgba(0, 0, 0, 0.1)",
+                    padding: "16px",
+                    zIndex: 2000,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "10px",
+                    fontFamily: "'Noto Sans KR', sans-serif",
+                  }}
+                >
+                  {/* 헤더 + 닫기 버튼 */}
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontWeight: "bold",
+                        fontSize: "16px",
+                        color: "#124fff",
+                      }}
+                    >
+                      AI에게 물어보기
                     </div>
-                  ))
-                ) : (
-                  <div>추천 정보가 없습니다.</div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-        </div>
-        </h3>
-        {displayList.length > 0 ? (
-          displayList.map((area, index) => {
-            if (!cardRefs.current[area.restAreaId]) {
-              cardRefs.current[area.restAreaId] = React.createRef();
-            }
-
-            return (
-              <div
-                key={area.restAreaId || index}
-                className={styles.customFancyCard}
-                ref={cardRefs.current[area.restAreaId]}
-                onClick={() => {
-                  if (!isLoggedIn) return;
-                  setSelectedRestArea(area);
-                  moveToRestArea(Number(area.yvalue), Number(area.xvalue));
-                  setSelectedRestAreaId(area.restAreaId);
-                }}
-                style={{ cursor: isLoggedIn ? "pointer" : "default" }}
-              >
-                <div className={styles.title}>{area.name}</div>
-                {/* 사이드바 카드 시설 정보, 음식 정보 출력 */}
-                <div className={styles.description} style={{
-                  display: 'flex', gap: '50px'
-                }}>
-                  <div style={{ flexShrink: 0, minWidth: '50px' }}>
-                    {facilitiesData[area.restAreaId]?.length > 0
-                      ? (
-                        <ul>
-                          {facilitiesData[area.restAreaId].slice(0, 6).map((f, idx) => (
-                            <li key={idx}>{f}</li>
-                          ))}
-                        </ul>
-                      )
-                      : <p style={{ paddingLeft: '20px' }}>시설 정보 없음</p>}
+                    <button
+                      onClick={() => setShowAIPopup(false)}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        fontSize: "16px",
+                        fontWeight: "bold",
+                        cursor: "pointer",
+                        color: "#888",
+                      }}
+                      aria-label="Close"
+                    >
+                      ×
+                    </button>
                   </div>
+                  <input
+                    type="text"
+                    placeholder="예: 맛있는 휴게소 음식 추천해줘"
+                    value={aiPrompt}
+                    onChange={(e) => setAIPrompt(e.target.value)}
+                    style={{
+                      padding: "10px",
+                      borderRadius: "8px",
+                      border: "1px solid #ccc",
+                      fontSize: "14px",
+                    }}
+                  />
+                  <button
+                    onClick={handleAISubmit}
+                    style={{
+                      backgroundColor: "#124fff",
+                      color: "white",
+                      border: "none",
+                      padding: "10px",
+                      borderRadius: "8px",
+                      cursor: "pointer",
+                      fontWeight: "bold",
+                      fontSize: "14px",
+                    }}
+                  >
+                    추천받기
+                  </button>
+                  {/* ai 응답 말풍선 */}
+                  {aiResponse && (
+                    <div
+                      style={{
+                        marginTop: "10px",
+                        padding: "10px",
+                        border: "1px solid #ccc",
+                        borderRadius: "8px",
+                        backgroundColor: "#fff",
+                        fontSize: "14px",
+                      }}
+                    >
+                      <div style={{ fontWeight: "bold", marginBottom: "6px" }}>
+                        {aiResponse.restArea} 휴게소 추천 결과:
+                      </div>
 
-                  <div>
-                    {foods.filter(f => f.restAreaId === area.restAreaId).length > 0
-                      ? (
-                        <ul style={{
-                          listStyleType: "disc",
-                          listStylePosition: "inside"
-                        }}>
-                          {foods
-                            .filter(f => f.restAreaId === area.restAreaId)
-                            // .sort(() => 0.5 - Math.random())
+                      {Array.isArray(aiResponse.recommends) ? (
+                        aiResponse.recommends.map((rec, index) => (
+                          <div key={index} style={{ marginBottom: "8px" }}>
+                            <div>
+                              음식: <strong>{rec.food}</strong>
+                            </div>
+                            <div>매장명: {rec.name}</div>
+                            <div>추천 이유: {rec.reason}</div>
+                          </div>
+                        ))
+                      ) : (
+                        <div>추천 정보가 없습니다.</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </h3>
+          {displayList.length > 0 ? (
+            displayList.map((area, index) => {
+              if (!cardRefs.current[area.restAreaId]) {
+                cardRefs.current[area.restAreaId] = React.createRef();
+              }
+
+              return (
+                <div
+                  key={area.restAreaId || index}
+                  className={styles.customFancyCard}
+                  ref={cardRefs.current[area.restAreaId]}
+                  onClick={() => {
+                    if (!isLoggedIn) return;
+                    setSelectedRestArea(area);
+                    moveToRestArea(Number(area.yvalue), Number(area.xvalue));
+                    setSelectedRestAreaId(area.restAreaId);
+                  }}
+                  style={{ cursor: isLoggedIn ? "pointer" : "default" }}
+                >
+                  <div className={styles.title}>{area.name}</div>
+                  {/* 카드 시설/음식 정보 */}
+                  <div
+                    className={styles.description}
+                    style={{ display: "flex", gap: "50px" }}
+                  >
+                    <div style={{ flexShrink: 0, minWidth: "50px" }}>
+                      {facilitiesData[area.restAreaId]?.length > 0 ? (
+                        <ul>
+                          {facilitiesData[area.restAreaId]
                             .slice(0, 6)
-                            .map(food => (
-                              <li key={food.foodId}
-                                style={{
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis'
-                                }}>{food.foodName}</li>
+                            .map((f, idx) => (
+                              <li key={idx}>{f}</li>
                             ))}
                         </ul>
-                      )
-                      : <p style={{ paddingLeft: '20px' }}>메뉴 정보 없음</p>}
+                      ) : (
+                        <p style={{ paddingLeft: "20px" }}>시설 정보 없음</p>
+                      )}
+                    </div>
+
+                    <div>
+                      {foods.filter((f) => f.restAreaId === area.restAreaId)
+                        .length > 0 ? (
+                        <ul
+                          style={{
+                            listStyleType: "disc",
+                            listStylePosition: "inside",
+                          }}
+                        >
+                          {foods
+                            .filter((f) => f.restAreaId === area.restAreaId)
+                            .slice(0, 6)
+                            .map((food) => (
+                              <li
+                                key={food.foodId}
+                                style={{
+                                  whiteSpace: "nowrap",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                }}
+                              >
+                                {food.foodName}
+                              </li>
+                            ))}
+                        </ul>
+                      ) : (
+                        <p style={{ paddingLeft: "20px" }}>메뉴 정보 없음</p>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )})
-        ) : (
-          <p style={{ marginLeft: "20px" }}>휴게소가 없습니다.</p>
-        )}
+              );
+            })
+          ) : (
+            <p style={{ marginLeft: "20px" }}>휴게소가 없습니다.</p>
+          )}
+        </div>
       </div>
-    </div>
 
       {/* 오른쪽 지도 */}
       <div style={{ flex: 1, position: "relative" }}>
         {/* 검색창 */}
-        <div style={{
-          position: "absolute",
-          top: "3px",
-          right: "50px",
-          zIndex: 1001,
-          background: "transparent",
-          padding: "8px 12px",
-          borderRadius: "8px",
-          boxShadow: "none"
-        }}>
+        <div
+          style={{
+            position: "absolute",
+            top: "3px",
+            right: "50px",
+            zIndex: 1001,
+            background: "transparent",
+            padding: "8px 12px",
+            borderRadius: "8px",
+            boxShadow: "none",
+          }}
+        >
           <div className={styles.search}>
             <input
               className={styles.search__input}
@@ -964,7 +1039,10 @@ return (
                 if (e.key === "Enter") handleFoodSearch();
               }}
             />
-            <button className={styles.search__button} onClick={handleFoodSearch}>
+            <button
+              className={styles.search__button}
+              onClick={handleFoodSearch}
+            >
               <svg
                 className={styles.search__icon}
                 xmlns="http://www.w3.org/2000/svg"
@@ -980,92 +1058,133 @@ return (
           </div>
         </div>
 
-        {/*  필터 버튼들 */}
-        <div style={{
-          position: "absolute",
-          top: "20px",
-          left: "14%",
-          transform: "translateX(-50%)",
-          zIndex: 1000,
-          display: "flex",
-          gap: 15,
-          background: "transparent",
-          padding: "6px 10px",
-          borderRadius: 8,
-          boxShadow: "none"
-        }}>
-          <Button variant="filter" aria-pressed={filterKeys.includes("nursingRoom")} onClick={() => handleKey("nursingRoom")}>
+        {/* 필터 버튼들 */}
+        <div
+          style={{
+            position: "absolute",
+            top: "20px",
+            left: "14%",
+            transform: "translateX(-50%)",
+            zIndex: 1000,
+            display: "flex",
+            gap: 15,
+            background: "transparent",
+            padding: "6px 10px",
+            borderRadius: 8,
+            boxShadow: "none",
+          }}
+        >
+          <Button
+            variant="filter"
+            aria-pressed={filterKeys.includes("nursingRoom")}
+            onClick={() => handleKey("nursingRoom")}
+          >
             {keyLabel.nursingRoom}
           </Button>
-          <Button variant="filter" aria-pressed={filterKeys.includes("pharmacy")} onClick={() => handleKey("pharmacy")}>
+          <Button
+            variant="filter"
+            aria-pressed={filterKeys.includes("pharmacy")}
+            onClick={() => handleKey("pharmacy")}
+          >
             {keyLabel.pharmacy}
           </Button>
-          <Button variant="filter" aria-pressed={filterKeys.includes("restSpot")} onClick={() => handleKey("restSpot")}>
+          <Button
+            variant="filter"
+            aria-pressed={filterKeys.includes("restSpot")}
+            onClick={() => handleKey("restSpot")}
+          >
             {keyLabel.restSpot}
           </Button>
-          <Button variant="filter" onClick={handleResetFilters}>전체</Button>
+          <Button variant="filter" onClick={handleResetFilters}>
+            전체
+          </Button>
         </div>
         <div ref={mapRef} style={{ width: "100%", height: "100%" }} />
 
         <div style={{ flex: 1, position: "relative" }}>
-        {/* 경로 정보 */}
-        {routeInfo && (
-          <div className={styles.routeInfoCard}>
-            <svg className={styles.wave} viewBox="0 0 88 88">
-              <path
-                d="M50,0 C50,0 44,14 26,16 C13,18 0,0 0,0 L0,88 L88,88 L88,0 C88,0 72,6 64,6 C56,6 50,0 50,0 Z"
-                fill="#124fff"
-              ></path>
-            </svg>
-            <div className={styles.iconContainer}>
-              <svg className={styles.icon}
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg">
+          {/* 경로 정보 */}
+          {routeInfo && (
+            <div className={styles.routeInfoCard}>
+              <svg className={styles.wave} viewBox="0 0 88 88">
                 <path
-                  d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"
-                  fill="currentColor"
-                />
+                  d="M50,0 C50,0 44,14 26,16 C13,18 0,0 0,0 L0,88 L88,88 L88,0 C88,0 72,6 64,6 C56,6 50,0 50,0 Z"
+                  fill="#124fff"
+                ></path>
               </svg>
+              <div className={styles.iconContainer}>
+                <svg
+                  className={styles.icon}
+                  viewBox="0 0 24 24"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </div>
+              <div className={styles["message-text-container"]}>
+                <p className={styles["message-text"]}>
+                  거리: {(routeInfo.distance / 1000).toFixed(2)}km
+                </p>
+                <p className={styles["sub-text"]}>
+                  예상 시간: {Math.round(routeInfo.time / 60)}분
+                </p>
+              </div>
             </div>
-            <div className={styles["message-text-container"]}>
-              <p className={styles["message-text"]}>
-                거리: {(routeInfo.distance / 1000).toFixed(2)}km
-              </p>
-              <p className={styles["sub-text"]}>
-                예상 시간: {Math.round(routeInfo.time / 60)}분
-              </p>
-            </div>
-          </div>
-        )}
+          )}
         </div>
       </div>
 
       {/* 모달들 */}
-      <Modal isOpen={!!selectedRestArea} onClose={() => setSelectedRestArea(null)}>
+      <Modal
+        isOpen={!!selectedRestArea}
+        onClose={() => setSelectedRestArea(null)}
+      >
         {selectedRestArea && (
           <div>
             <h2>{selectedRestArea.name}</h2>
             <p>도로: {selectedRestArea.routeName}</p>
             <p>전화번호: {selectedRestArea.tel}</p>
             <h3>시설 정보</h3>
-            {(facilitiesData[selectedRestArea.restAreaId] && facilitiesData[selectedRestArea.restAreaId].length > 0) ? (
+            {facilitiesData[selectedRestArea.restAreaId] &&
+            facilitiesData[selectedRestArea.restAreaId].length > 0 ? (
               <ul>
-                {facilitiesData[selectedRestArea.restAreaId].map((facilityName, index) => (
-                  <li key={index}>{facilityName}</li>
-                ))}
+                {facilitiesData[selectedRestArea.restAreaId].map(
+                  (facilityName, index) => (
+                    <li key={index}>{facilityName}</li>
+                  )
+                )}
               </ul>
             ) : (
               <p>시설 정보 없음</p>
             )}
 
             <h3>음식 정보</h3>
-            {foods.filter(food => food.restAreaId === selectedRestArea.restAreaId).length > 0 ? (
-              // 음식이 있을 경우: 스크롤 가능한 목록 표시
-              <div style={{ maxHeight: '200px', overflowY: 'auto', border: '1px solid #eee', borderRadius: '8px', padding: '10px' }}>
-                <ul style={{ listStyleType: 'disc', paddingLeft: '20px', margin: 0 }}>
+            {foods.filter(
+              (food) => food.restAreaId === selectedRestArea.restAreaId
+            ).length > 0 ? (
+              <div
+                style={{
+                  maxHeight: "200px",
+                  overflowY: "auto",
+                  border: "1px solid #eee",
+                  borderRadius: "8px",
+                  padding: "10px",
+                }}
+              >
+                <ul
+                  style={{
+                    listStyleType: "disc",
+                    paddingLeft: "20px",
+                    margin: 0,
+                  }}
+                >
                   {foods
-                    .filter(food => food.restAreaId === selectedRestArea.restAreaId)
-                    .map(food => (
+                    .filter(
+                      (food) => food.restAreaId === selectedRestArea.restAreaId
+                    )
+                    .map((food) => (
                       <li key={food.foodId}>{food.foodName}</li>
                     ))}
                 </ul>
@@ -1074,67 +1193,73 @@ return (
               <p>음식 정보 없음</p>
             )}
             <Button onClick={handleOpenReviewModal}>리뷰 작성</Button>
-            <Button onClick={handleOpenReviewListModal} style={{ marginLeft: "10px" }}>
+            <Button
+              onClick={handleOpenReviewListModal}
+              style={{ marginLeft: "10px" }}
+            >
               리뷰 보기
             </Button>
-          {isLoggedIn && (
-            isFavorite ? (
-              // 즐겨찾기 상태일 때 (삭제 버튼)
-              <Button onClick={handleDeleteFavorite} style={{ marginLeft: "10px", backgroundColor: 'red' }}>
+            {isLoggedIn &&
+              (isFavorite ? (
+                <Button
+                  onClick={handleDeleteFavorite}
+                  style={{ marginLeft: "10px", backgroundColor: "red" }}
+                >
                   즐겨찾기 삭제
                 </Button>
               ) : (
-              // 즐겨찾기가 아닐 때 (추가 버튼)
-              <Button onClick={handleAddFavorite} style={{ marginLeft: "10px" }}>
-                즐겨찾기 추가
-              </Button>
-            )
-          )}
-        </div>
-      )}
-    </Modal>
+                <Button
+                  onClick={handleAddFavorite}
+                  style={{ marginLeft: "10px" }}
+                >
+                  즐겨찾기 추가
+                </Button>
+              ))}
+          </div>
+        )}
+      </Modal>
 
-    {/* 리뷰 작성 ,수정 모달 */}
-    <ReviewModal
-      isOpen={isReviewModalOpen}
-      onClose={() =>{
-        setIsReviewModalOpen(false)
-        setEditingReview(null); 
-      }}
-      onSubmit={handleReviewSubmit}
-      onUpdate={handleReviewUpdate} 
-      onDeleteReview={handleConfirmDelete}
-      editingReview={editingReview}
-    
-    />
+      {/* 리뷰 작성/수정 모달 */}
+      <ReviewModal
+        isOpen={isReviewModalOpen}
+        onClose={() => {
+          setIsReviewModalOpen(false);
+          setEditingReview(null);
+        }}
+        onSubmit={handleReviewSubmit}
+        onUpdate={handleReviewUpdate}
+        onDeleteReview={handleConfirmDelete}
+        editingReview={editingReview}
+      />
 
-    {/* 리뷰 목록 모달 */}
-    <ReviewListModal
-      isOpen={isReviewListModalOpen}
-      onClose={() => setIsReviewListModalOpen(false)}
-      reviews={reviews}
-      onDeleteReview={handleConfirmDelete}
-      onEditReview={handleReviewEditStart}
-    />
-    {/* 리뷰 삭제 모달 */}
-    <ConfirmationModal
-    isOpen={isConfirmModalOpen}
-    onClose={() => setIsConfirmModalOpen(false)}
-    title="리뷰 삭제 확인"
-    message="정말로 이 리뷰를 삭제하시겠습니까?"
-    onConfirm={executeDelete}
-    />
+      {/* 리뷰 목록 모달 — currentUserId 전달 필수 */}
+      <ReviewListModal
+        isOpen={isReviewListModalOpen}
+        onClose={() => setIsReviewListModalOpen(false)}
+        reviews={reviews}
+        onDeleteReview={handleConfirmDelete} // ⬅ review 객체가 들어옴
+        onEditReview={handleReviewEditStart}
+        currentUserId={localStorage.getItem("userId")}
+      />
 
-    {/* 즐겨찾기 목록 모달 */}
-    <FavoriteListModal
-      isOpen={isFavoriteListModalOpen}
-      onClose={handleCloseFavoriteListModal}
-      favoriteList={favoriteList}
-      onDeleteFavorite={handleDeleteFavorite}
-      onSelectFavorite={handleSelectFavorite}
-    />
-    
-  </div>
+      {/* 리뷰 삭제 확인 모달 */}
+      <ConfirmationModal
+        isOpen={isConfirmModalOpen}
+        onClose={() => setIsConfirmModalOpen(false)}
+        title="리뷰 삭제 확인"
+        message="정말로 이 리뷰를 삭제하시겠습니까?"
+        onConfirm={executeDelete}
+      />
+
+      {/* 즐겨찾기 목록 모달 */}
+      <FavoriteListModal
+        isOpen={isFavoriteListModalOpen}
+        onClose={handleCloseFavoriteListModal}
+        favoriteList={favoriteList}
+        onDeleteFavorite={handleDeleteFavorite}
+        onSelectFavorite={handleSelectFavorite}
+      />
+    </div>
   );
 };
 

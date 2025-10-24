@@ -8,8 +8,7 @@ import ReviewModal from "../components/common/Modal/ReviewModal";
 import ReviewListModal from "../components/common/Modal/ReviewListModal";
 import ConfirmationModal from "../components/common/Modal/ConfirmationModal";
 import UserInfoModal from "../components/common/Modal/UserInfoModal";
-import { getAllRestAreas } from "../api/restAreaApi";
-import { getAllFacility } from "../api/facilityApi";
+import Sidebar from "../components/Sidebar/Sidebar";
 import { requestAIRecommendation } from "../api/aiApi";
 import {
   getReviewsByRestArea,
@@ -24,7 +23,6 @@ import {
 } from "../api/favoriteApi";
 import FavoriteListModal from "../components/common/Modal/FavoriteListModal";
 import { toast } from "react-toastify";
-import axios from "axios";
 import React from "react";
 
 const keyLabel = {
@@ -38,6 +36,60 @@ const keyToField = {
   pharmacy: "약국",
   restSpot: "쉼터",
 };
+
+// 로컬 더미 데이터 (restareas.json이 손상되었을 경우를 대비해 MapPage 내부에 샘플을 둡니다)
+const localRestAreas = [
+  {
+    restAreaId: "R001",
+    name: "한강휴게소",
+    routeName: "경부고속도로",
+    tel: "02-123-4567",
+    yvalue: "37.5700",
+    xvalue: "126.9769",
+    code: "C001",
+    direction: "상행",
+  },
+  {
+    restAreaId: "R002",
+    name: "남산휴게소",
+    routeName: "영동고속도로",
+    tel: "02-234-5678",
+    yvalue: "37.5563",
+    xvalue: "127.0037",
+    code: "C002",
+    direction: "하행",
+  },
+  {
+    restAreaId: "R003",
+    name: "서해안휴게소",
+    routeName: "서해안고속도로",
+    tel: "032-345-6789",
+    yvalue: "36.6353",
+    xvalue: "126.3456",
+    code: "C003",
+    direction: "상행",
+  },
+  {
+    restAreaId: "R004",
+    name: "동해휴게소",
+    routeName: "동해고속도로",
+    tel: "033-456-7890",
+    yvalue: "37.5683",
+    xvalue: "129.1234",
+    code: "C004",
+    direction: "하행",
+  },
+  {
+    restAreaId: "R005",
+    name: "춘천휴게소",
+    routeName: "서울춘천고속도로",
+    tel: "033-567-8901",
+    yvalue: "37.8813",
+    xvalue: "127.7298",
+    code: "C005",
+    direction: "상행",
+  },
+];
 
 const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   const cardRefs = useRef({});
@@ -123,20 +175,15 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   // -------------------- API 호출 --------------------
   // 모든 휴게소 불러오기
   useEffect(() => {
-    const fetchAll = async () => {
-      try {
-        const restRes = await getAllRestAreas();
-        setAllRestAreas(restRes);
-        setDisplayList(restRes.slice(0, 203));
-        const foodRes = await axios.get(
-          "http://lgcns-miniproject.kro.kr:8088/api/v1/mini/food/lists"
-        );
-        setFoods(foodRes.data);
-      } catch (err) {
-        console.error("데이터 로딩 실패", err);
-      }
-    };
-    fetchAll();
+    // 로컬 더미 데이터 사용 — 백엔드 호출 없이 내부 샘플을 사용합니다.
+    try {
+      setAllRestAreas(localRestAreas);
+      setDisplayList(localRestAreas.slice(0, 203));
+      // 외부 food API를 호출하지 않음: 빈 foods로 초기화
+      setFoods([]);
+    } catch (err) {
+      console.error("로컬 휴게소 데이터 로딩 실패", err);
+    }
   }, []);
 
   // 즐겨찾기리스트
@@ -174,24 +221,14 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
 
   // 시설 정보 불러오기
   useEffect(() => {
-    if (allRestAreas.length === 0) return;
-    const fetchFacilities = async () => {
-      setIsLoadingFacilities(true);
-      const map = {};
-      await Promise.all(
-        allRestAreas.map(async (area) => {
-          try {
-            const res = await getAllFacility(area.restAreaId);
-            map[area.restAreaId] = res.map((f) => f.name);
-          } catch {
-            map[area.restAreaId] = [];
-          }
-        })
-      );
-      setFacilitiesData(map);
+    // 로컬 사용 시 백엔드 시설 호출을 생략합니다. 빈 시설 데이터로 둡니다.
+    if (allRestAreas.length === 0) {
+      setFacilitiesData({});
       setIsLoadingFacilities(false);
-    };
-    fetchFacilities();
+      return;
+    }
+    setFacilitiesData({});
+    setIsLoadingFacilities(false);
   }, [allRestAreas]);
 
   useEffect(() => {

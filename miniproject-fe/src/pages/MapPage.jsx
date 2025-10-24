@@ -7,8 +7,9 @@ import Modal from "../components/common/Modal/Modal";
 import ReviewModal from "../components/common/Modal/ReviewModal";
 import ReviewListModal from "../components/common/Modal/ReviewListModal";
 import ConfirmationModal from "../components/common/Modal/ConfirmationModal";
-import UserInfoModal from "../components/common/Modal/UserInfoModal";
 import Sidebar from "../components/Sidebar/Sidebar";
+import { getAllRestAreas } from "../api/restAreaApi";
+import { getAllFacility } from "../api/facilityApi";
 import { requestAIRecommendation } from "../api/aiApi";
 import {
   getReviewsByRestArea,
@@ -23,6 +24,7 @@ import {
 } from "../api/favoriteApi";
 import FavoriteListModal from "../components/common/Modal/FavoriteListModal";
 import { toast } from "react-toastify";
+import axios from "axios";
 import React from "react";
 
 const keyLabel = {
@@ -36,60 +38,6 @@ const keyToField = {
   pharmacy: "약국",
   restSpot: "쉼터",
 };
-
-// 로컬 더미 데이터 (restareas.json이 손상되었을 경우를 대비해 MapPage 내부에 샘플을 둡니다)
-const localRestAreas = [
-  {
-    restAreaId: "R001",
-    name: "한강휴게소",
-    routeName: "경부고속도로",
-    tel: "02-123-4567",
-    yvalue: "37.5700",
-    xvalue: "126.9769",
-    code: "C001",
-    direction: "상행",
-  },
-  {
-    restAreaId: "R002",
-    name: "남산휴게소",
-    routeName: "영동고속도로",
-    tel: "02-234-5678",
-    yvalue: "37.5563",
-    xvalue: "127.0037",
-    code: "C002",
-    direction: "하행",
-  },
-  {
-    restAreaId: "R003",
-    name: "서해안휴게소",
-    routeName: "서해안고속도로",
-    tel: "032-345-6789",
-    yvalue: "36.6353",
-    xvalue: "126.3456",
-    code: "C003",
-    direction: "상행",
-  },
-  {
-    restAreaId: "R004",
-    name: "동해휴게소",
-    routeName: "동해고속도로",
-    tel: "033-456-7890",
-    yvalue: "37.5683",
-    xvalue: "129.1234",
-    code: "C004",
-    direction: "하행",
-  },
-  {
-    restAreaId: "R005",
-    name: "춘천휴게소",
-    routeName: "서울춘천고속도로",
-    tel: "033-567-8901",
-    yvalue: "37.8813",
-    xvalue: "127.7298",
-    code: "C005",
-    direction: "상행",
-  },
-];
 
 const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   const cardRefs = useRef({});
@@ -175,15 +123,20 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   // -------------------- API 호출 --------------------
   // 모든 휴게소 불러오기
   useEffect(() => {
-    // 로컬 더미 데이터 사용 — 백엔드 호출 없이 내부 샘플을 사용합니다.
-    try {
-      setAllRestAreas(localRestAreas);
-      setDisplayList(localRestAreas.slice(0, 203));
-      // 외부 food API를 호출하지 않음: 빈 foods로 초기화
-      setFoods([]);
-    } catch (err) {
-      console.error("로컬 휴게소 데이터 로딩 실패", err);
-    }
+    const fetchAll = async () => {
+      try {
+        const restRes = await getAllRestAreas();
+        setAllRestAreas(restRes);
+        setDisplayList(restRes.slice(0, 203));
+        const foodRes = await axios.get(
+          "http://lgcns-miniproject.kro.kr:8088/api/v1/mini/food/lists"
+        );
+        setFoods(foodRes.data);
+      } catch (err) {
+        console.error("데이터 로딩 실패", err);
+      }
+    };
+    fetchAll();
   }, []);
 
   // 즐겨찾기리스트
@@ -221,14 +174,24 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
 
   // 시설 정보 불러오기
   useEffect(() => {
-    // 로컬 사용 시 백엔드 시설 호출을 생략합니다. 빈 시설 데이터로 둡니다.
-    if (allRestAreas.length === 0) {
-      setFacilitiesData({});
+    if (allRestAreas.length === 0) return;
+    const fetchFacilities = async () => {
+      setIsLoadingFacilities(true);
+      const map = {};
+      await Promise.all(
+        allRestAreas.map(async (area) => {
+          try {
+            const res = await getAllFacility(area.restAreaId);
+            map[area.restAreaId] = res.map((f) => f.name);
+          } catch {
+            map[area.restAreaId] = [];
+          }
+        })
+      );
+      setFacilitiesData(map);
       setIsLoadingFacilities(false);
-      return;
-    }
-    setFacilitiesData({});
-    setIsLoadingFacilities(false);
+    };
+    fetchFacilities();
   }, [allRestAreas]);
 
   useEffect(() => {
@@ -711,344 +674,41 @@ const MapPage = ({ isLoggedIn, setIsLoggedIn }) => {
   // -------------------- 렌더링 --------------------
   return (
     <div style={{ display: "flex", height: "100vh" }}>
-      {/* 왼쪽 사이드바 */}
-      <div className={styles.sidebar}>
-        {/* 상단: 로고, 로그인, 검색 */}
-        <div className={styles.searchContainer}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center" }}>
-              <h2 className={styles.logoTitle}>요기조기</h2>
-              <img
-                src="Yogi.png"
-                alt="로고"
-                style={{ width: "55px", height: "55px", marginTop: "-30px" }}
-              />
-            </div>
-            {isLoggedIn ? (
-              <div style={{ display: "flex", gap: "0.5rem" }}>
-                <Button onClick={handleOpenUserModal}>내정보</Button>
-                <Button
-                  onClick={() => {
-                    localStorage.clear();
-                    window.location.reload();
-                  }}
-                >
-                  로그아웃
-                </Button>
-              </div>
-            ) : (
-              <Button onClick={handleLogout}>로그인</Button>
-            )}
-          </div>
-
-          {/* 내정보 모달 */}
-          {isUserModalOpen && (
-            <UserInfoModal
-              onClose={handleCloseUserModal}
-              isLoggedIn={isLoggedIn}
-              onOpenFavorites={handleOpenFavoriteListModal}
-            />
-          )}
-
-          {/* 출발/도착지 상태 표시 */}
-          <div style={{ marginTop: "10px" }}>
-            {startLabel && (
-              <p>
-                출발지: {startLabel}
-                <span
-                  style={{ color: "gray", cursor: "pointer" }}
-                  onClick={resetStart}
-                >
-                  {" "}
-                  x{" "}
-                </span>
-              </p>
-            )}
-            {endLabel && (
-              <p>
-                도착지: {endLabel}
-                <span
-                  style={{ color: "gray", cursor: "pointer" }}
-                  onClick={resetEnd}
-                >
-                  {" "}
-                  x{" "}
-                </span>
-              </p>
-            )}
-          </div>
-
-          {/* 장소검색창 */}
-          <div className={styles.search}>
-            <input
-              className={styles.search__input}
-              type="text"
-              placeholder="장소, 주소 검색"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleSearch();
-              }}
-            />
-            <button className={styles.search__button} onClick={handleSearch}>
-              <svg
-                className={styles.search__icon}
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  d="M15.5 14h-.79l-.28-.27a6.471 6.471 0 001.48-5.34C15.2 5.01 12.19 2 8.6 2S2 5.01
-               2 8.6s3.01 6.6 6.6 6.6c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6.9 
-               0C6.01 14 4 11.99 4 9.6S6.01 5.2 8.6 5.2 13.2 7.21 13.2 9.6 11.19 14 8.6 14z"
-                ></path>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        {/* 하단: 스크롤 가능한 내용 */}
-        <div className={styles.scrollableContent} ref={scrollRef}>
-          <ul>
-            {searchResults.map((poi, index) => (
-              <li key={poi.pkey || `${poi.name}-${index}`}>
-                {poi.name} - {poi.upperAddrName} {poi.middleAddrName}
-                <Button
-                  onClick={() => handlePOIClick(poi)}
-                  style={{ marginLeft: "5px" }}
-                >
-                  선택
-                </Button>
-              </li>
-            ))}
-          </ul>
-
-          {/* 휴게소 리스트 */}
-          <h3 style={{ marginTop: "30px", padding: "20px" }}>
-            {mode === "route" ? "경로 내 휴게소" : "전국 휴게소 리스트"}
-            {/* AI 아이콘과 말풍선 input */}
-            <div style={{ position: "relative", marginTop: "-70px" }}>
-              {/* 아이콘 */}
-              <div
-                ref={aiButtonRef}
-                onClick={handleAIClick}
-                style={{
-                  position: "absolute",
-                  top: "30px",
-                  right: "0px",
-                  cursor: "pointer",
-                  zIndex: 1001,
-                  width: "48px",
-                  height: "48px",
-                  borderRadius: "50%",
-                  backgroundColor: "#fff",
-                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontWeight: "bold",
-                  color: "#124fff",
-                  fontSize: "19px",
-                }}
-              >
-                AI
-              </div>
-
-              {/* 말풍선 */}
-              {showAIPopup && (
-                <div
-                  style={{
-                    position: "fixed",
-                    top: `${popupPosition.top}px`,
-                    left: `${popupPosition.left}px`,
-                    width: "300px",
-                    background: "#f8f9ff",
-                    borderRadius: "12px",
-                    boxShadow: "0 4px 12px rgba(0, 0, 0, 0.1)",
-                    padding: "16px",
-                    zIndex: 2000,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "10px",
-                    fontFamily: "'Noto Sans KR', sans-serif",
-                  }}
-                >
-                  {/* 헤더 + 닫기 버튼 */}
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontWeight: "bold",
-                        fontSize: "16px",
-                        color: "#124fff",
-                      }}
-                    >
-                      AI에게 물어보기
-                    </div>
-                    <button
-                      onClick={() => setShowAIPopup(false)}
-                      style={{
-                        background: "transparent",
-                        border: "none",
-                        fontSize: "16px",
-                        fontWeight: "bold",
-                        cursor: "pointer",
-                        color: "#888",
-                      }}
-                      aria-label="Close"
-                    >
-                      ×
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="예: 맛있는 휴게소 음식 추천해줘"
-                    value={aiPrompt}
-                    onChange={(e) => setAIPrompt(e.target.value)}
-                    style={{
-                      padding: "10px",
-                      borderRadius: "8px",
-                      border: "1px solid #ccc",
-                      fontSize: "14px",
-                    }}
-                  />
-                  <button
-                    onClick={handleAISubmit}
-                    style={{
-                      backgroundColor: "#124fff",
-                      color: "white",
-                      border: "none",
-                      padding: "10px",
-                      borderRadius: "8px",
-                      cursor: "pointer",
-                      fontWeight: "bold",
-                      fontSize: "14px",
-                    }}
-                  >
-                    추천받기
-                  </button>
-                  {/* ai 응답 말풍선 */}
-                  {aiResponse && (
-                    <div
-                      style={{
-                        marginTop: "10px",
-                        padding: "10px",
-                        border: "1px solid #ccc",
-                        borderRadius: "8px",
-                        backgroundColor: "#fff",
-                        fontSize: "14px",
-                      }}
-                    >
-                      <div style={{ fontWeight: "bold", marginBottom: "6px" }}>
-                        {aiResponse.restArea} 휴게소 추천 결과:
-                      </div>
-
-                      {Array.isArray(aiResponse.recommends) ? (
-                        aiResponse.recommends.map((rec, index) => (
-                          <div key={index} style={{ marginBottom: "8px" }}>
-                            <div>
-                              음식: <strong>{rec.food}</strong>
-                            </div>
-                            <div>매장명: {rec.name}</div>
-                            <div>추천 이유: {rec.reason}</div>
-                          </div>
-                        ))
-                      ) : (
-                        <div>추천 정보가 없습니다.</div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </h3>
-          {displayList.length > 0 ? (
-            displayList.map((area, index) => {
-              if (!cardRefs.current[area.restAreaId]) {
-                cardRefs.current[area.restAreaId] = React.createRef();
-              }
-
-              return (
-                <div
-                  key={area.restAreaId || index}
-                  className={styles.customFancyCard}
-                  ref={cardRefs.current[area.restAreaId]}
-                  onClick={() => {
-                    if (!isLoggedIn) return;
-                    setSelectedRestArea(area);
-                    moveToRestArea(Number(area.yvalue), Number(area.xvalue));
-                    setSelectedRestAreaId(area.restAreaId);
-                  }}
-                  style={{ cursor: isLoggedIn ? "pointer" : "default" }}
-                >
-                  <div className={styles.title}>{area.name}</div>
-                  {/* 카드 시설/음식 정보 */}
-                  <div
-                    className={styles.description}
-                    style={{ display: "flex", gap: "50px" }}
-                  >
-                    <div style={{ flexShrink: 0, minWidth: "50px" }}>
-                      {facilitiesData[area.restAreaId]?.length > 0 ? (
-                        <ul>
-                          {facilitiesData[area.restAreaId]
-                            .slice(0, 6)
-                            .map((f, idx) => (
-                              <li key={idx}>{f}</li>
-                            ))}
-                        </ul>
-                      ) : (
-                        <p style={{ paddingLeft: "20px" }}>시설 정보 없음</p>
-                      )}
-                    </div>
-
-                    <div>
-                      {foods.filter((f) => f.restAreaId === area.restAreaId)
-                        .length > 0 ? (
-                        <ul
-                          style={{
-                            listStyleType: "disc",
-                            listStylePosition: "inside",
-                          }}
-                        >
-                          {foods
-                            .filter((f) => f.restAreaId === area.restAreaId)
-                            .slice(0, 6)
-                            .map((food) => (
-                              <li
-                                key={food.foodId}
-                                style={{
-                                  whiteSpace: "nowrap",
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                }}
-                              >
-                                {food.foodName}
-                              </li>
-                            ))}
-                        </ul>
-                      ) : (
-                        <p style={{ paddingLeft: "20px" }}>메뉴 정보 없음</p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <p style={{ marginLeft: "20px" }}>휴게소가 없습니다.</p>
-          )}
-        </div>
-      </div>
+      {/* 왼쪽 사이드바 (분리 컴포넌트) */}
+      <Sidebar
+        isLoggedIn={isLoggedIn}
+        handleOpenUserModal={handleOpenUserModal}
+        handleLogout={handleLogout}
+        isUserModalOpen={isUserModalOpen}
+        handleCloseUserModal={handleCloseUserModal}
+        handleOpenFavoriteListModal={handleOpenFavoriteListModal}
+        startLabel={startLabel}
+        endLabel={endLabel}
+        resetStart={resetStart}
+        resetEnd={resetEnd}
+        searchTerm={searchTerm}
+        setSearchTerm={setSearchTerm}
+        handleSearch={handleSearch}
+        searchResults={searchResults}
+        handlePOIClick={handlePOIClick}
+        scrollRef={scrollRef}
+        mode={mode}
+        aiButtonRef={aiButtonRef}
+        showAIPopup={showAIPopup}
+        handleAIClick={handleAIClick}
+        popupPosition={popupPosition}
+        aiPrompt={aiPrompt}
+        setAIPrompt={setAIPrompt}
+        handleAISubmit={handleAISubmit}
+        aiResponse={aiResponse}
+        displayList={displayList}
+        facilitiesData={facilitiesData}
+        foods={foods}
+        setSelectedRestArea={setSelectedRestArea}
+        moveToRestArea={moveToRestArea}
+        setSelectedRestAreaId={setSelectedRestAreaId}
+        cardRefs={cardRefs}
+      />
 
       {/* 오른쪽 지도 */}
       <div style={{ flex: 1, position: "relative" }}>
